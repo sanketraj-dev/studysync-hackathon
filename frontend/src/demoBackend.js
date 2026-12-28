@@ -1,12 +1,16 @@
 /**
- * Static Demo Mode adapter for GitHub Pages hosting (no Python server available).
- * Mirrors the exact FastAPI backend contracts using real PyMuPDF-extracted data
- * from sample_docs/computer_networks_chapter.pdf, persisted in localStorage.
+ * Full Client-Side Browser Engine for StudySync on GitHub Pages (no Python server required).
+ * - Uploads ANY real text-based PDF using Mozilla pdf.js (browserPdf.js)
+ * - Generates real grounded summaries, key terms, full quizzes & focused re-quizzes (browserNlp.js)
+ * - Keeps the instant pre-extracted Computer Networks sample chapter (demoSampleData.js)
+ * - Scores deterministically, tracks mastery deltas & generates exact-minute study plans in localStorage
  */
 
+import { generateLocalQuiz, generateLocalSummary } from './browserNlp';
+import { validateAndExtractPdfInBrowser } from './browserPdf';
 import { DEMO_QUESTION_BANK, DEMO_SAMPLE_DOC, DEMO_SUMMARY_DATA } from './demoSampleData';
 
-const STORAGE_KEY = 'studysync_static_demo_v1';
+const STORAGE_KEY = 'studysync_static_demo_v2';
 
 function uid(prefix) {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
@@ -30,7 +34,18 @@ function saveStore(store) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
   } catch {
-    // Ignore quota errors
+    // If localStorage is full, prune extracted_text from oldest non-sample docs or ignore gracefully
+    try {
+      const compact = { ...store, documents: { ...store.documents } };
+      for (const [id, doc] of Object.entries(compact.documents)) {
+        if (doc.extracted_text && doc.extracted_text.length > 18000) {
+          compact.documents[id] = { ...doc, extracted_text: doc.extracted_text.slice(0, 18000) };
+        }
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+    } catch {
+      // Ignore quota errors
+    }
   }
 }
 
@@ -49,7 +64,7 @@ function toPublicQuiz(quiz) {
     target_topics: quiz.target_topics,
     question_count: quiz.questions.length,
     engine_mode: 'local',
-    model_name: 'StudySync Interactive Demo (Browser)',
+    model_name: quiz.model_name || 'StudySync Browser Engine (PDF.js)',
     fallback_note: null,
     questions: quiz.questions.map((q) => ({
       id: q.id,
@@ -60,6 +75,11 @@ function toPublicQuiz(quiz) {
     })),
     created_at: quiz.created_at,
   };
+}
+
+function stripDocForApi(store, doc) {
+  const { extracted_text: _omit, ...publicDoc } = doc;
+  return { ...publicDoc, ...computeDocStats(store, doc.id) };
 }
 
 function computeDocStats(store, docId) {
@@ -158,7 +178,7 @@ function makeError(message, status = 400, code = undefined) {
   return err;
 }
 
-function pickRoundRobinQuestions(numQuestions, targetTopics, excludePrompts) {
+function pickSampleQuestionsRoundRobin(numQuestions, targetTopics, excludePrompts) {
   const exclude = new Set((excludePrompts || []).map((p) => p.trim().toLowerCase()));
   const topics =
     targetTopics && targetTopics.length > 0
@@ -183,12 +203,7 @@ function pickRoundRobinQuestions(numQuestions, targetTopics, excludePrompts) {
       if (r < q.length) ordered.push(q[r]);
     }
   }
-
-  // Assign fresh IDs per quiz instance so attempts remain isolated
-  return ordered.slice(0, numQuestions).map((q) => ({
-    ...q,
-    id: uid('q'),
-  }));
+  return ordered.slice(0, numQuestions).map((q) => ({ ...q, id: uid('q') }));
 }
 
 function formatIsoDate(dateObj) {
@@ -201,8 +216,8 @@ function formatIsoDate(dateObj) {
 export const demoApi = {
   getHealth: async () => ({
     status: 'ok',
-    service: 'StudySync Interactive Demo',
-    ai_mode: 'demo',
+    service: 'StudySync Browser Engine (PDF.js)',
+    ai_mode: 'browser',
     gemini_model: null,
     max_upload_mb: 15,
     min_extracted_chars: 200,
@@ -231,37 +246,21 @@ export const demoApi = {
     const store = loadStore();
     const doc = store.documents[docId];
     if (!doc) throw makeError('Document not found.', 404);
-    return { ...doc, ...computeDocStats(store, docId) };
+    return stripDocForApi(store, doc);
   },
 
   uploadPdf: async (file) => {
-    if (!file || !String(file.name || '').toLowerCase().endsWith('.pdf')) {
-      throw makeError(
-        'Only PDF (.pdf) files are supported. Please upload a text-based PDF document.',
-        400,
-        'INVALID_FILE_TYPE',
-      );
-    }
-    if (file.size === 0) {
-      throw makeError('The uploaded file is empty (0 bytes). Please choose a valid PDF file.', 400, 'EMPTY_FILE');
-    }
-    if (file.size > 15 * 1024 * 1024) {
-      throw makeError('File exceeds the 15 MB limit. Please upload a smaller chapter or notes PDF.', 413, 'FILE_TOO_LARGE');
-    }
-    const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
-    const textSig = new TextDecoder('latin1').decode(header);
-    if (!textSig.includes('%PDF-')) {
-      throw makeError(
-        'This file does not appear to be a valid PDF document (invalid file signature).',
-        400,
-        'CORRUPT_PDF',
-      );
-    }
-    throw makeError(
-      'Your PDF passed client-side validation! Arbitrary PDF text extraction uses the Python + PyMuPDF backend, which GitHub Pages cannot host. Click "Load Sample Chapter" below to try the complete interactive StudySync workflow live, or run the FastAPI backend locally from GitHub.',
-      422,
-      'STATIC_DEMO_BACKEND_REQUIRED',
-    );
+    const extracted = await validateAndExtractPdfInBrowser(file);
+    const store = loadStore();
+    const docId = uid('doc');
+    const record = {
+      id: docId,
+      ...extracted,
+      created_at: nowIso(),
+    };
+    store.documents[docId] = record;
+    saveStore(store);
+    return stripDocForApi(store, record);
   },
 
   loadSample: async (sampleId) => {
@@ -284,7 +283,7 @@ export const demoApi = {
     };
     store.documents[docId] = record;
     saveStore(store);
-    return { ...record, ...computeDocStats(store, docId) };
+    return stripDocForApi(store, record);
   },
 
   deleteDocument: async (docId) => {
@@ -304,18 +303,27 @@ export const demoApi = {
 
   generateSummary: async (docId, forceRegenerate = false) => {
     const store = loadStore();
-    if (!store.documents[docId]) throw makeError('Document not found.', 404);
+    const doc = store.documents[docId];
+    if (!doc) throw makeError('Document not found.', 404);
     if (!forceRegenerate && store.summaries[docId]) {
       return store.summaries[docId];
     }
+
+    const summaryCore =
+      doc.is_sample && !doc.extracted_text
+        ? DEMO_SUMMARY_DATA
+        : generateLocalSummary(doc.title, doc.extracted_text, doc.topics_detected || doc.headings);
+
     const summary = {
       document_id: docId,
-      ...DEMO_SUMMARY_DATA,
+      ...summaryCore,
       engine_mode: 'local',
-      model_name: 'StudySync Pre-Extracted Demo (PyMuPDF)',
+      model_name: doc.is_sample
+        ? 'StudySync Pre-Extracted Demo (PyMuPDF)'
+        : 'StudySync Browser Grounded Engine (PDF.js)',
       fallback_note: null,
       disclaimer:
-        'Demo summary pre-extracted from sample_docs/computer_networks_chapter.pdf via PyMuPDF. Run the FastAPI backend locally to analyze any PDF or connect live Gemini AI.',
+        'Summary generated locally in your browser from the uploaded PDF. Always verify critical academic facts against your source notes.',
       created_at: nowIso(),
     };
     store.summaries[docId] = summary;
@@ -349,7 +357,26 @@ export const demoApi = {
           .flatMap((q) => q.questions.map((item) => item.question))
       : [];
 
-    const questions = pickRoundRobinQuestions(numQuestions, doc.topics_detected, prevPrompts);
+    const questions =
+      doc.is_sample && !doc.extracted_text
+        ? pickSampleQuestionsRoundRobin(numQuestions, doc.topics_detected, prevPrompts)
+        : generateLocalQuiz(
+            doc.title,
+            doc.extracted_text,
+            doc.topics_detected || doc.headings,
+            numQuestions,
+            null,
+            prevPrompts,
+            forceRegenerate ? uid('s') : '',
+          );
+
+    if (!questions.length) {
+      throw makeError(
+        'Could not generate valid quiz questions from this document’s extracted text. Try a longer chapter with clear definitions or sections.',
+        422,
+      );
+    }
+
     const num = existingFull.length + 1;
     const quiz = {
       id: uid('quiz'),
@@ -357,6 +384,7 @@ export const demoApi = {
       title: num > 1 ? `${doc.title} — Practice Quiz #${num}` : `${doc.title} — Practice Quiz`,
       quiz_type: 'full',
       target_topics: [...new Set(questions.map((q) => q.topic))],
+      model_name: 'StudySync Browser Grounded Engine (PDF.js)',
       questions,
       created_at: nowIso(),
     };
@@ -389,7 +417,23 @@ export const demoApi = {
       .filter((q) => q.document_id === docId)
       .flatMap((q) => q.questions.map((item) => item.question));
 
-    const questions = pickRoundRobinQuestions(numQuestions, targetTopics, prevPrompts);
+    const questions =
+      doc.is_sample && !doc.extracted_text
+        ? pickSampleQuestionsRoundRobin(numQuestions, targetTopics, prevPrompts)
+        : generateLocalQuiz(
+            doc.title,
+            doc.extracted_text,
+            doc.topics_detected || doc.headings,
+            numQuestions,
+            targetTopics,
+            prevPrompts,
+            uid('f'),
+          );
+
+    if (!questions.length) {
+      throw makeError('Could not generate focused questions for the selected topics.', 422);
+    }
+
     const label =
       targetTopics.slice(0, 2).join(', ') +
       (targetTopics.length > 2 ? ` +${targetTopics.length - 2} more` : '');
@@ -400,6 +444,7 @@ export const demoApi = {
       title: `Focused Re-Quiz: ${label}`,
       quiz_type: 'focused',
       target_topics: targetTopics,
+      model_name: 'StudySync Browser Grounded Engine (PDF.js)',
       questions,
       created_at: nowIso(),
     };
@@ -563,7 +608,14 @@ export const demoApi = {
       (progress.topic_mastery || []).map((tm) => [tm.topic, Number(tm.latest_accuracy)]),
     );
 
-    const weighted = (doc.topics_detected || ['Full Document Review']).map((topic) => {
+    const summaryTopics = store.summaries[docId]?.topics;
+    const topicsList = summaryTopics?.length
+      ? summaryTopics
+      : doc.topics_detected?.length
+        ? doc.topics_detected
+        : ['Full Document Review'];
+
+    const weighted = topicsList.map((topic) => {
       const acc = topic in masteryMap ? masteryMap[topic] : null;
       const priority = acc === null ? 'medium' : acc < 60 ? 'high' : acc < 80 ? 'medium' : 'low';
       const weight = priority === 'high' ? 2.6 : priority === 'medium' ? 1.5 : 0.9;

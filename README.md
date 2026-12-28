@@ -4,7 +4,7 @@
 > **Turn study material into a personalized learning loop:**  
 > `Upload PDF → Understand Summary → Practice Quiz → Identify Gaps → Focused Re-Quiz & Plan`
 
-*(GitHub Pages runs the full interactive UI in browser **Interactive Demo Mode** using pre-extracted PyMuPDF data from `sample_docs/computer_networks_chapter.pdf`. Run locally below for arbitrary PDF extraction and live Gemini AI.)*
+*(GitHub Pages runs the full interactive app directly in your browser using **PDF.js (`pdfjs-dist`)** + StudySync's grounded JS summarizer & quiz engine — **real PDF uploads work right on GitHub Pages!** Run locally below for PyMuPDF + SQLite + optional live Gemini AI.)*
 
 Built from the StudySync Hackathon Project Proposal (**AI & Intelligent Systems Track**).
 

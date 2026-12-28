@@ -105,7 +105,7 @@ export default function UploadView({
           <h3>{busy ? 'Extracting & validating PDF text...' : 'Drop your PDF notes here'}</h3>
           <p>
             Text-based PDFs up to 15 MB. We validate file signatures, page count, and selectable
-            text automatically using PyMuPDF.
+            text automatically.
           </p>
           <button
             type="button"

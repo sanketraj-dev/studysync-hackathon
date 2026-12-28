@@ -418,8 +418,8 @@ export default function App() {
               title={
                 health?.ai_mode === 'gemini'
                   ? `Backend connected to ${health.gemini_model}`
-                  : health?.ai_mode === 'demo'
-                    ? 'Static GitHub Pages demo using pre-extracted PyMuPDF sample data. Run backend locally for arbitrary PDF uploads and live Gemini AI.'
+                  : health?.ai_mode === 'browser'
+                    ? 'Running PDF.js extraction and grounded quiz generation right in your browser (zero server required). Run the FastAPI backend locally to add Gemini AI.'
                     : 'Running offline grounded NLP engine (set GEMINI_API_KEY in backend/.env for live Gemini AI)'
               }
             >
@@ -427,8 +427,8 @@ export default function App() {
               <span className="engine-badge-text">
                 {health?.ai_mode === 'gemini'
                   ? `Gemini AI (${health.gemini_model})`
-                  : health?.ai_mode === 'demo'
-                    ? 'Interactive Demo Mode'
+                  : health?.ai_mode === 'browser'
+                    ? 'Browser Engine (PDF.js)'
                     : 'Local Grounded Engine'}
               </span>
             </span>
