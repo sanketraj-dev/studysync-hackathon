@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import SourceExcerpt from './SourceExcerpt';
+import MasteryHeatmap from './MasteryHeatmap';
 import {
   AlertTriangle,
   ArrowRight,
@@ -24,6 +26,7 @@ const formatPct = (val) => {
 
 export default function ResultsView({
   attempt,
+  sourcePages,
   busyFocusedQuiz,
   onStartFocusedQuiz,
   onViewProgress,
@@ -259,6 +262,7 @@ export default function ResultsView({
         </div>
       </section>
 
+      <MasteryHeatmap topics={attempt.topic_breakdown || []} />
       {/* Topic-Level Performance Breakdown */}
       <section className="card">
         <div className="card-header">
@@ -371,16 +375,7 @@ export default function ResultsView({
                 <div style={{ fontSize: '0.86rem', color: '#334155' }}>
                   <strong>Explanation:</strong> {res.explanation}
                 </div>
-                {(() => {
-                  const exp = (res.explanation || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-                  const exc = (res.source_excerpt || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-                  const showExcerpt = Boolean(exc) && !(exc.length > 18 && exp.includes(exc.slice(0, 36)));
-                  return showExcerpt ? (
-                    <div className="excerpt-box" style={{ marginTop: 8 }}>
-                      Source excerpt: &ldquo;{res.source_excerpt}&rdquo;
-                    </div>
-                  ) : null;
-                })()}
+                <SourceExcerpt excerpt={res.source_excerpt} pages={sourcePages} />
               </article>
             ))
           )}

@@ -13,6 +13,7 @@ import {
 export default function UploadView({
   onUploadFile,
   onLoadSample,
+  onStartDemo,
   busy,
   error,
   onClearError,
@@ -34,7 +35,8 @@ export default function UploadView({
 
   return (
     <div className="stack-md">
-      <section className="hero-banner">
+      <section className="hero-banner showcase-hero">
+        <div className="hero-content">
         <div className="hero-kicker">
           <Sparkles size={13} />
           AI &amp; Intelligent Systems Track
@@ -51,6 +53,17 @@ export default function UploadView({
           <span className="hero-loop-pill">3. Practice Quiz</span>
           <span className="hero-loop-pill">4. Identify Gaps</span>
           <span className="hero-loop-pill">5. Focused Re-Quiz</span>
+        </div>
+        <button className="btn demo-cta" disabled={busy} onClick={onStartDemo}>Launch judge walkthrough <span aria-hidden="true">→</span></button>
+        </div>
+        <div className="hero-visual" aria-hidden="true">
+          <div className="visual-window"><div className="visual-top"><i/><i/><i/><span>Learning overview</span></div>
+            <div className="visual-body"><div className="visual-label">Topic mastery</div>
+              <div className="visual-bars"><span/><span/><span/><span/><span/><span/><span/></div>
+              <div className="visual-line"/><div className="visual-line short"/>
+            </div>
+          </div>
+          <div className="visual-float"><Target size={18}/> Adaptive practice</div>
         </div>
       </section>
 
@@ -171,8 +184,7 @@ export default function UploadView({
           </div>
           <h4>Deterministic Scoring</h4>
           <p>
-            Every quiz is validated for 4 unique options and scored by backend application logic —
-            never guessed by an AI prompt.
+            Every quiz uses four unique options and deterministic scoring in the active learning engine.
           </p>
         </div>
         <div className="feature-card">

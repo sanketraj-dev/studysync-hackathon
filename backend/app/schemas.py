@@ -11,6 +11,11 @@ class PageText(BaseModel):
     text: str
 
 
+class CoachRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=300)
+    attempt_id: Optional[str] = None
+
+
 class DocumentListItem(BaseModel):
     id: str
     filename: str
@@ -29,6 +34,7 @@ class DocumentListItem(BaseModel):
 
 class DocumentDetail(DocumentListItem):
     extracted_preview: str
+    source_pages: list[PageText] = Field(default_factory=list)
     headings: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     topics_detected: list[str] = Field(default_factory=list)

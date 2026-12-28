@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import SourceExcerpt from './SourceExcerpt';
 import {
   AlertTriangle,
   ArrowRight,
@@ -219,9 +220,7 @@ export default function SummaryView({
                     <li key={pIdx}>{pt}</li>
                   ))}
                 </ul>
-                {sec.source_excerpt && (
-                  <div className="excerpt-box">Source: &ldquo;{sec.source_excerpt}&rdquo;</div>
-                )}
+                <SourceExcerpt excerpt={sec.source_excerpt} pages={document.source_pages} />
               </article>
             ))}
           </div>
@@ -287,7 +286,7 @@ export default function SummaryView({
         >
           <span className="row" style={{ gap: 8 }}>
             <FileText size={15} />
-            Inspect Extracted PDF Text Preview (PyMuPDF Output)
+            Inspect Extracted PDF Text Preview
           </span>
           {showRawText ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>

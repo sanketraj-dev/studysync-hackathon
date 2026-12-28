@@ -400,3 +400,36 @@ def test_deterministic_scoring_unit():
     assert res["percentage"] == 50.0
     assert res["weak_topics"][0]["topic"] == "Beta"
     assert res["weak_topics"][0]["priority"] == "high"
+
+
+def test_coach_and_source_pages(client: TestClient):
+    upload = client.post("/api/documents/upload", files={
+        "file": ("notes.pdf", _sample_valid_pdf(), "application/pdf")})
+    assert upload.status_code == 201
+    doc = upload.json()
+    assert doc["source_pages"][0]["page"] == 1
+    assert "Primary Key" in doc["source_pages"][0]["text"]
+    path = f"/api/documents/{doc['id']}/coach"
+    assert client.post(path, json={"query": "Primary key"}).status_code == 503
+    with patch.object(ai_service, "explain_with_coach", return_value={
+        "explanation": "A primary key identifies a record.",
+        "practice_prompt": "Name a primary key.", "source_excerpt": "", "page": None,
+        "engine_mode": "gemini",
+    }) as coach:
+        response = client.post(path, json={"query": "Primary key"})
+        assert response.status_code == 200
+        assert response.json()["engine_mode"] == "gemini"
+        assert coach.call_args.args[1][0]["page"] == 1
+    assert client.post(path, json={"query": "Primary key", "attempt_id": "missing"}).status_code == 404
+    assert client.post(path, json={"query": ""}).status_code == 422
+
+
+def test_coach_rejects_unverified_source_quote(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    with patch.object(ai_service, "_call_gemini_json", return_value={
+        "explanation": "A useful explanation.", "source_excerpt": "Invented source text",
+        "practice_prompt": "Explain the concept.",
+    }):
+        result = ai_service.explain_with_coach("TCP", [{"page": 1, "text": "TCP is reliable."}], [])
+    assert result["source_excerpt"] == ""
+    assert result["page"] is None

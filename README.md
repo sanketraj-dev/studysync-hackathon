@@ -1,5 +1,41 @@
 # StudySync — AI-Powered Personal Learning Assistant
 
+## Judge quick start
+
+Open the demo and select **Launch judge walkthrough**. It loads the sample chapter and guides you through a real summary, practice quiz, topic results, focused re-quiz, progress, and study plan. Use **Coach & Cards** for concept explanations and scheduled flashcard reviews.
+
+### The pitch
+
+Students often finish a chapter without knowing which concepts they missed. StudySync turns their notes into a feedback loop. It extracts concepts, checks understanding, identifies gaps, and directs the next revision session toward those gaps. Source excerpts link back to matching page text when a match is available.
+
+### Architecture at a glance
+
+```mermaid
+flowchart LR
+  A[Study PDF] --> B[Text extraction]
+  B --> C[Grounded summary and quiz]
+  C --> D[Deterministic scoring]
+  D --> E[Topic mastery map]
+  E --> F[Focused quiz and study plan]
+  C --> G[Coach and flashcards]
+  D --> G
+  F --> D
+```
+
+The GitHub Pages build runs extraction and learning tools in the browser. The local FastAPI deployment adds SQLite persistence and optional Gemini generation. The coach uses Gemini when the backend is configured for it and falls back to matching explanations from the summary and reviewed answers. Flashcard schedules are stored in the current browser. Page references appear only when the excerpt matches extracted page text.
+
+### Verification
+
+```powershell
+cd frontend
+npm test
+npm run build
+cd ..
+backend\.venv\Scripts\python.exe -m pytest backend\tests -v
+```
+
+The static demo stores study material in browser storage. If storage is unavailable or full, the app warns that changes may last only for the current session. Gemini mode sends relevant study passages and missed answers to the configured Google service. Use material you have permission to share.
+
 > **Live Interactive Demo (GitHub Pages):** https://sanketraj-dev.github.io/studysync-hackathon/  
 > **Turn study material into a personalized learning loop:**  
 > `Upload PDF → Understand Summary → Practice Quiz → Identify Gaps → Focused Re-Quiz & Plan`
@@ -16,8 +52,8 @@ Built from the StudySync Hackathon Project Proposal (**AI & Intelligent Systems 
 - **PDF Upload & Validation**: Drag-and-drop or file picker with extension check, file size cap (15 MB), empty-file rejection, and PDF signature (`%PDF-`) validation.
 - **Text Extraction (PyMuPDF)**: Extracts selectable text, page counts, headings, and quality warnings. Automatically detects **scanned / image-only PDFs**, encrypted PDFs, corrupt files, and too-short documents with clear, actionable error messages.
 - **Structured Grounded Summary**: Executive overview, section-by-section breakdown with bullet takeaways, verbatim source excerpts, searchable key-terms glossary, and raw extracted text preview.
-- **Validated Quiz Generation**: Every MCQ is strictly validated via Pydantic (4 unique options, valid `correct_index`, non-empty explanation, topic tag, difficulty). Answer keys are **never** sent to the browser before submission.
-- **Deterministic Backend Scoring**: Quiz grading and topic-level accuracy calculations run strictly in Python application logic — never delegated to an LLM.
+- **Validated Quiz Generation**: The backend validates MCQs via Pydantic. Its public quiz responses omit answer keys until submission. The static demo grades locally and its answer keys are accessible in browser storage.
+- **Deterministic Scoring**: Quiz grading runs in Python application logic on the backend or in JavaScript in the static demo.
 - **Results & Review Page**: SVG score ring, topic performance bars, missed/correct filters, explanations, and source excerpts.
 
 ### Differentiating Features

@@ -20,6 +20,8 @@ import QuizView from './components/QuizView';
 import ResultsView from './components/ResultsView';
 import ProgressView from './components/ProgressView';
 import StudyPlannerView from './components/StudyPlannerView';
+import LearningLab from './components/LearningLab';
+import DemoGuide from './components/DemoGuide';
 
 const STEPS = [
   { id: 'upload', label: 'Upload PDF' },
@@ -28,6 +30,7 @@ const STEPS = [
   { id: 'results', label: 'Weak Topics' },
   { id: 'progress', label: 'Progress' },
   { id: 'planner', label: 'Study Plan' },
+  { id: 'lab', label: 'Coach & Cards' },
 ];
 
 const VALID_VIEWS = new Set(STEPS.map((s) => s.id));
@@ -82,6 +85,14 @@ export default function App() {
   const [bannerError, setBannerError] = useState(null);
   const [plannerError, setPlannerError] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [demoDocId, setDemoDocId] = useState(null);
+  const [storageWarning, setStorageWarning] = useState(false);
+
+  useEffect(() => {
+    const warn = () => setStorageWarning(true);
+    window.addEventListener('studysync-storage-warning', warn);
+    return () => window.removeEventListener('studysync-storage-warning', warn);
+  }, []);
 
   const studyPlan = activeDoc ? studyPlansByDoc[activeDoc.id] || null : null;
 
@@ -101,6 +112,8 @@ export default function App() {
       setPlannerError(null);
       setActiveQuiz(null);
       setActiveAttempt(null);
+      setSummary(null);
+      setProgress(null);
       setDeleteConfirm(false);
       setMobileLibOpen(false);
 
@@ -125,6 +138,10 @@ export default function App() {
 
         if (progRes.status === 'fulfilled') {
           setProgress(progRes.value);
+          if (safeView === 'lab' && progRes.value.attempts?.length > 0) {
+            const latestAtt = await api.getAttempt(progRes.value.attempts[0].attempt_id).catch(() => null);
+            if (latestAtt) setActiveAttempt(latestAtt);
+          }
           if (progRes.value.attempts?.length > 0 && safeView === 'results') {
             const latestAtt = await api.getAttempt(progRes.value.attempts[0].attempt_id);
             setActiveAttempt(latestAtt);
@@ -218,11 +235,17 @@ export default function App() {
       await refreshDocuments();
       await loadDocumentWorkspace(doc.id, 'summary');
       await refreshDocuments();
+      return doc;
     } catch (err) {
       setUploadError({ code: err.code, message: err.message });
     } finally {
       setBusyUpload(false);
     }
+  };
+
+  const startJudgeDemo = async () => {
+    const doc = await handleLoadSample('computer-networks');
+    if (doc) setDemoDocId(doc.id);
   };
 
   const handleRegenerateSummary = async () => {
@@ -284,8 +307,8 @@ export default function App() {
     try {
       const result = await api.submitQuiz(quizId, answers);
       setActiveAttempt(result);
-      const prog = await api.getProgress(result.document_id);
-      setProgress(prog);
+      const prog = await api.getProgress(result.document_id).catch(() => null);
+      if (prog) setProgress(prog);
       navigateView(result.document_id, 'results');
       await refreshDocuments();
     } catch (err) {
@@ -325,6 +348,7 @@ export default function App() {
     const deletedId = activeDoc.id;
     try {
       await api.deleteDocument(deletedId);
+      try { localStorage.removeItem('studysync_cards_' + deletedId); } catch { /* unavailable */ }
       setDeleteConfirm(false);
       setActiveDoc(null);
       setSummary(null);
@@ -368,6 +392,12 @@ export default function App() {
       navigateView(activeDoc.id, 'progress');
     } else if (stepId === 'planner') {
       navigateView(activeDoc.id, 'planner');
+    } else if (stepId === 'lab') {
+      if (!activeAttempt && progress?.attempts?.length) {
+        const latest = await api.getAttempt(progress.attempts[0].attempt_id).catch(() => null);
+        if (latest) setActiveAttempt(latest);
+      }
+      navigateView(activeDoc.id, 'lab');
     }
   };
 
@@ -609,6 +639,22 @@ export default function App() {
         )}
 
         <main className="main-content">
+          {storageWarning && <div className="alert alert-warning" role="alert">
+            Browser storage is full or unavailable. Some changes may not persist. Free space and retry.
+            <button className="btn btn-secondary btn-sm" onClick={() => setStorageWarning(false)}>Dismiss</button>
+          </div>}
+          {(busyUpload || busySummary || busyQuiz || busySubmit || busyPlan) &&
+            <div className="activity-status" role="status"><span className="activity-pulse" />
+              {busySummary ? 'Preparing grounded summary' : busyUpload ? 'Reading and validating your PDF' :
+                busyQuiz ? 'Preparing practice questions' : busySubmit ? 'Scoring your answers' : 'Building your study plan'}
+            </div>}
+          {demoDocId && activeDoc?.id === demoDocId && view !== 'upload' &&
+            <DemoGuide view={view} attempt={activeAttempt} busy={busyQuiz}
+              onNext={(step) => handleStepClick(step)}
+              onFocus={() => handleStartFocusedQuiz(
+                (activeAttempt?.weak_topics?.length ? activeAttempt.weak_topics : activeAttempt?.topic_breakdown || []).map((t) => t.topic),
+                activeAttempt?.attempt_id)}
+              onExit={() => setDemoDocId(null)} />}
           {deleteConfirm && activeDoc && (
             <div className="alert alert-danger" role="alertdialog" aria-label="Confirm deletion">
               <AlertCircle size={18} />
@@ -655,6 +701,7 @@ export default function App() {
 
           {view === 'upload' && (
             <UploadView
+              onStartDemo={startJudgeDemo}
               onUploadFile={handleUploadFile}
               onLoadSample={handleLoadSample}
               busy={busyUpload}
@@ -690,6 +737,7 @@ export default function App() {
           {view === 'results' && (
             <ResultsView
               attempt={activeAttempt}
+              sourcePages={activeDoc?.source_pages}
               busyFocusedQuiz={busyQuiz}
               onStartFocusedQuiz={handleStartFocusedQuiz}
               onViewProgress={() => handleStepClick('progress')}
@@ -715,6 +763,9 @@ export default function App() {
               onGeneratePlan={handleGeneratePlan}
             />
           )}
+          {view === 'lab' && activeDoc && <LearningLab key={activeDoc.id}
+            documentId={activeDoc.id} summary={summary} attempt={activeAttempt}
+            useGemini={health?.ai_mode === 'gemini'} pages={activeDoc.source_pages} />}
         </main>
       </div>
 

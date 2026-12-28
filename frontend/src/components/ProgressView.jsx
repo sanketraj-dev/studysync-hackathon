@@ -1,4 +1,5 @@
 import React from 'react';
+import MasteryHeatmap from './MasteryHeatmap';
 import {
   ArrowRight,
   Award,
@@ -43,6 +44,7 @@ export default function ProgressView({
 
   return (
     <div className="stack-md">
+      <MasteryHeatmap topics={progress.topic_mastery || []} historical />
       {/* KPI Summary */}
       <div className="stats-grid">
         <div className="stat-card">

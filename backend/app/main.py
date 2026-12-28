@@ -14,6 +14,7 @@ from . import ai_service, database as db, learning_service
 from .config import settings
 from .pdf_service import PDFValidationError, validate_and_extract_pdf
 from .schemas import (
+    CoachRequest,
     DocumentDetail,
     DocumentListItem,
     FocusedQuizRequest,
@@ -28,6 +29,8 @@ from .schemas import (
     StudyPlanResponse,
     StudySummary,
 )
+
+
 
 SAMPLE_REGISTRY: dict[str, str] = {
     "computer-networks": "computer_networks_chapter.pdf",
@@ -123,6 +126,7 @@ def _to_doc_detail(doc: dict[str, Any]) -> DocumentDetail:
         latest_percentage=doc["latest_percentage"],
         created_at=doc["created_at"],
         extracted_preview=preview,
+        source_pages=doc.get("pages", []),
         headings=doc["headings"],
         warnings=doc["warnings"],
         topics_detected=doc["topics"],
@@ -406,6 +410,23 @@ def get_progress(doc_id: str) -> ProgressResponse:
     attempts = db.list_attempts_for_document(doc_id)
     progress = learning_service.compute_progress(doc_id, attempts)
     return ProgressResponse.model_validate(progress)
+
+
+@app.post("/api/documents/{doc_id}/coach")
+def ask_coach(doc_id: str, req: CoachRequest) -> dict[str, Any]:
+    doc = db.get_document(doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    missed = []
+    if req.attempt_id:
+        attempt = db.get_attempt(req.attempt_id)
+        if not attempt or attempt["document_id"] != doc_id:
+            raise HTTPException(status_code=404, detail="Attempt not found for this document.")
+        missed = [r for r in attempt.get("results", []) if not r.get("is_correct")]
+    try:
+        return ai_service.explain_with_coach(req.query, doc["pages"], missed)
+    except Exception:
+        raise HTTPException(status_code=503, detail="AI coach unavailable. Use the local explanation.") from None
 
 
 @app.post("/api/documents/{doc_id}/study-plan", response_model=StudyPlanResponse)

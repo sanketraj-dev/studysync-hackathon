@@ -7,10 +7,11 @@
  */
 
 import { generateLocalQuiz, generateLocalSummary } from './browserNlp';
-import { validateAndExtractPdfInBrowser } from './browserPdf';
 import { DEMO_QUESTION_BANK, DEMO_SAMPLE_DOC, DEMO_SUMMARY_DATA } from './demoSampleData';
+import { DEMO_PAGES } from './demoSamplePages';
 
 const STORAGE_KEY = 'studysync_static_demo_v2';
+let sessionStore = null;
 
 function uid(prefix) {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
@@ -21,6 +22,7 @@ function nowIso() {
 }
 
 function loadStore() {
+  if (sessionStore) return structuredClone(sessionStore);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
@@ -33,19 +35,10 @@ function loadStore() {
 function saveStore(store) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    sessionStore = null;
   } catch {
-    // If localStorage is full, prune extracted_text from oldest non-sample docs or ignore gracefully
-    try {
-      const compact = { ...store, documents: { ...store.documents } };
-      for (const [id, doc] of Object.entries(compact.documents)) {
-        if (doc.extracted_text && doc.extracted_text.length > 18000) {
-          compact.documents[id] = { ...doc, extracted_text: doc.extracted_text.slice(0, 18000) };
-        }
-      }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
-    } catch {
-      // Ignore quota errors
-    }
+    sessionStore = structuredClone(store);
+    window.dispatchEvent(new Event('studysync-storage-warning'));
   }
 }
 
@@ -79,6 +72,7 @@ function toPublicQuiz(quiz) {
 
 function stripDocForApi(store, doc) {
   const { extracted_text: _omit, ...publicDoc } = doc;
+  if (doc.is_sample && !publicDoc.source_pages) publicDoc.source_pages = DEMO_PAGES;
   return { ...publicDoc, ...computeDocStats(store, doc.id) };
 }
 
@@ -250,6 +244,7 @@ export const demoApi = {
   },
 
   uploadPdf: async (file) => {
+    const { validateAndExtractPdfInBrowser } = await import('./browserPdf');
     const extracted = await validateAndExtractPdfInBrowser(file);
     const store = loadStore();
     const docId = uid('doc');
@@ -279,6 +274,7 @@ export const demoApi = {
     const record = {
       id: docId,
       ...DEMO_SAMPLE_DOC,
+      source_pages: DEMO_PAGES,
       created_at: nowIso(),
     };
     store.documents[docId] = record;
@@ -290,6 +286,7 @@ export const demoApi = {
     const store = loadStore();
     if (!store.documents[docId]) throw makeError('Document not found.', 404);
     delete store.documents[docId];
+    try { localStorage.removeItem('studysync_cards_' + docId); } catch { /* unavailable */ }
     delete store.summaries[docId];
     for (const [qid, q] of Object.entries(store.quizzes)) {
       if (q.document_id === docId) delete store.quizzes[qid];

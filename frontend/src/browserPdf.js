@@ -225,6 +225,7 @@ export async function validateAndExtractPdfInBrowser(file) {
     }
 
     const pageTexts = [];
+    const sourcePages = [];
     const allLines = [];
     let imageOps = 0;
 
@@ -248,6 +249,7 @@ export async function validateAndExtractPdfInBrowser(file) {
         prevSize = ln.size;
       }
       const cleanedPage = cleanText(pageParts.join('\n'));
+      sourcePages.push({ page: pageNum, text: cleanedPage });
       if (cleanedPage) pageTexts.push(cleanedPage);
 
       // Best-effort check for embedded raster images (scanned PDF detection)
@@ -327,6 +329,7 @@ export async function validateAndExtractPdfInBrowser(file) {
       char_count: charCount,
       word_count: wordCount,
       extracted_text: trimmedText,
+      source_pages: sourcePages,
       extracted_preview: formatCleanPreview(fullText),
       headings: headings.slice(0, 12),
       topics_detected: (topics.length ? topics : [title]).slice(0, 8),

@@ -38,6 +38,10 @@ async function request(path, options = {}) {
 }
 
 const httpApi = {
+  askCoach: (docId, query, attemptId) => request(`/documents/${docId}/coach`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, attempt_id: attemptId || null }),
+  }),
   getHealth: () => request('/health'),
 
   listDocuments: () => request('/documents'),
