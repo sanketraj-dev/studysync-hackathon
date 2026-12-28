@@ -202,9 +202,11 @@ export async function validateAndExtractPdfInBrowser(file) {
     );
   }
 
+  let loadingTask;
   let pdf;
   try {
-    pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
+    loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+    pdf = await loadingTask.promise;
   } catch (err) {
     if (err?.name === 'PasswordException') {
       throw makePdfError(
@@ -332,6 +334,14 @@ export async function validateAndExtractPdfInBrowser(file) {
       is_sample: false,
     };
   } finally {
-    await pdf.destroy().catch(() => {});
+    try {
+      if (typeof loadingTask?.destroy === 'function') {
+        await loadingTask.destroy();
+      } else if (typeof pdf?.destroy === 'function') {
+        await pdf.destroy();
+      }
+    } catch {
+      // Ignore cleanup errors so extraction results or validation errors are never masked
+    }
   }
 }
