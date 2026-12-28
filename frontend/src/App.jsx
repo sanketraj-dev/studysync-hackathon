@@ -418,12 +418,18 @@ export default function App() {
               title={
                 health?.ai_mode === 'gemini'
                   ? `Backend connected to ${health.gemini_model}`
-                  : 'Running offline grounded NLP engine (set GEMINI_API_KEY in backend/.env for live Gemini AI)'
+                  : health?.ai_mode === 'demo'
+                    ? 'Static GitHub Pages demo using pre-extracted PyMuPDF sample data. Run backend locally for arbitrary PDF uploads and live Gemini AI.'
+                    : 'Running offline grounded NLP engine (set GEMINI_API_KEY in backend/.env for live Gemini AI)'
               }
             >
               <span className={`engine-dot ${health?.ai_mode === 'gemini' ? '' : 'local'}`} />
               <span className="engine-badge-text">
-                {health?.ai_mode === 'gemini' ? `Gemini AI (${health.gemini_model})` : 'Local Grounded Engine'}
+                {health?.ai_mode === 'gemini'
+                  ? `Gemini AI (${health.gemini_model})`
+                  : health?.ai_mode === 'demo'
+                    ? 'Interactive Demo Mode'
+                    : 'Local Grounded Engine'}
               </span>
             </span>
 

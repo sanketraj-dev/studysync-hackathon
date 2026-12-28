@@ -1,7 +1,10 @@
 # StudySync — AI-Powered Personal Learning Assistant
 
-> **Turn study material into a personalised learning loop:**  
-> `Upload PDF → Understand Summary → Practise Quiz → Identify Gaps → Focused Re-Quiz & Plan`
+> **Live Interactive Demo (GitHub Pages):** https://sanketraj-dev.github.io/studysync-hackathon/  
+> **Turn study material into a personalized learning loop:**  
+> `Upload PDF → Understand Summary → Practice Quiz → Identify Gaps → Focused Re-Quiz & Plan`
+
+*(GitHub Pages runs the full interactive UI in browser **Interactive Demo Mode** using pre-extracted PyMuPDF data from `sample_docs/computer_networks_chapter.pdf`. Run locally below for arbitrary PDF extraction and live Gemini AI.)*
 
 Built from the StudySync Hackathon Project Proposal (**AI & Intelligent Systems Track**).
 

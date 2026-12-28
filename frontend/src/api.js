@@ -1,10 +1,23 @@
 /**
  * StudySync API Client
- * Communicates strictly with our FastAPI backend (/api/*).
- * Zero AI API keys or secrets ever exist in frontend code.
+ *
+ * Modes:
+ * 1. Hosted API mode: set VITE_API_BASE_URL (e.g. https://your-api.onrender.com/api)
+ * 2. Local dev mode: uses /api proxied by Vite to FastAPI (http://127.0.0.1:8000)
+ * 3. Static Demo mode: automatically enabled on GitHub Pages (*.github.io) or when
+ *    VITE_STATIC_DEMO=true and no backend URL is provided — runs the full interactive
+ *    demo workflow in the browser using real PyMuPDF-extracted sample chapter data.
  */
 
-const API_BASE = '/api';
+import { demoApi } from './demoBackend';
+
+const ENV_API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const IS_GITHUB_PAGES =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io');
+export const IS_STATIC_DEMO =
+  !ENV_API_BASE && (import.meta.env.VITE_STATIC_DEMO === 'true' || IS_GITHUB_PAGES);
+
+const API_BASE = ENV_API_BASE || '/api';
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, options);
@@ -24,7 +37,7 @@ async function request(path, options = {}) {
   return data;
 }
 
-export const api = {
+const httpApi = {
   getHealth: () => request('/health'),
 
   listDocuments: () => request('/documents'),
@@ -103,3 +116,5 @@ export const api = {
       }),
     }),
 };
+
+export const api = IS_STATIC_DEMO ? demoApi : httpApi;
