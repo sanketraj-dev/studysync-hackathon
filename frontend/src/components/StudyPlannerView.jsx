@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, Calendar, Clock, Info, Loader2, Sparkles } from 'lucide-react';
+import PlanOverview, { sessionKey } from './PlanOverview';
+import StudyIllustration from './StudyIllustration';
 
 function defaultExamDate(daysAhead = 5) {
   const d = new Date();
@@ -19,6 +21,7 @@ function formatReadableDate(isoDate) {
 }
 
 export default function StudyPlannerView({
+  documentId,
   studyPlan,
   busyPlan,
   error,
@@ -27,6 +30,17 @@ export default function StudyPlannerView({
   const minDate = useMemo(() => defaultExamDate(1), []);
   const [examDate, setExamDate] = useState(defaultExamDate(5));
   const [dailyMinutes, setDailyMinutes] = useState(60);
+  const [completed, setCompleted] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('studysync_plan_done_' + documentId) || '{}'); }
+    catch { return {}; }
+  });
+  const [saveWarning, setSaveWarning] = useState(false);
+  const toggleSession = (key) => {
+    const next = { ...completed, [key]: !completed[key] };
+    setCompleted(next);
+    try { localStorage.setItem('studysync_plan_done_' + documentId, JSON.stringify(next)); setSaveWarning(false); }
+    catch { setSaveWarning(true); }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -36,7 +50,7 @@ export default function StudyPlannerView({
   return (
     <div className="stack-md">
       <section className="card">
-        <div className="card-header">
+        <div className="card-header visual-study-header">
           <div>
             <div className="row" style={{ marginBottom: 6 }}>
               <span className="badge badge-primary">
@@ -50,6 +64,7 @@ export default function StudyPlannerView({
               are automatically scheduled first.
             </p>
           </div>
+          <StudyIllustration type="plan" />
         </div>
 
         <form onSubmit={handleSubmit} className="row" style={{ alignItems: 'flex-end', gap: 16 }}>
@@ -123,9 +138,11 @@ export default function StudyPlannerView({
             </div>
           </div>
 
+          <PlanOverview plan={studyPlan} completed={completed} />
+          {saveWarning && <p role="status" className="muted small">Storage unavailable. Completion changes will last for this session.</p>}
           <div className="planner-grid">
             {studyPlan.days.map((day) => (
-              <article key={day.day_number} className="day-card">
+              <article key={day.day_number} id={'plan-day-' + day.day_number} className="day-card">
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <div>
                     <div className="small muted" style={{ fontWeight: 700 }}>
@@ -141,6 +158,11 @@ export default function StudyPlannerView({
                 <div className="stack-sm">
                   {day.sessions.map((sess, idx) => (
                     <div key={`${day.day_number}-${idx}`} className={`session-item ${sess.priority}`}>
+                      <label className="session-check">
+                        <input type="checkbox" checked={Boolean(completed[sessionKey(studyPlan, day, idx)])}
+                          onChange={() => toggleSession(sessionKey(studyPlan, day, idx))}/>
+                        Mark session complete
+                      </label>
                       <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
                         <strong style={{ fontSize: '0.86rem' }}>{sess.topic}</strong>
                         <span className="small" style={{ fontWeight: 700, color: 'var(--navy)' }}>

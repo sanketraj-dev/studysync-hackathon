@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import SourceExcerpt from './SourceExcerpt';
+import ConceptDiagram from './ConceptDiagram';
 import {
   AlertTriangle,
   ArrowRight,
@@ -187,6 +188,8 @@ export default function SummaryView({
           </div>
         </div>
       </section>
+
+      <ConceptDiagram key={document.id + ':' + (summary?.created_at || '')} summary={summary} pages={document.source_pages} />
 
       {/* Structured Sections */}
       {summary?.sections?.length > 0 && (

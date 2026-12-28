@@ -349,6 +349,7 @@ export default function App() {
     try {
       await api.deleteDocument(deletedId);
       try { localStorage.removeItem('studysync_cards_' + deletedId); } catch { /* unavailable */ }
+      try { localStorage.removeItem('studysync_plan_done_' + deletedId); } catch { /* unavailable */ }
       setDeleteConfirm(false);
       setActiveDoc(null);
       setSummary(null);
@@ -757,6 +758,8 @@ export default function App() {
 
           {view === 'planner' && (
             <StudyPlannerView
+              key={activeDoc?.id || 'none'}
+              documentId={activeDoc?.id}
               studyPlan={studyPlan}
               busyPlan={busyPlan}
               error={plannerError}

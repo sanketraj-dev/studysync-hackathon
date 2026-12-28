@@ -4,6 +4,8 @@
 
 Open the demo and select **Launch judge walkthrough**. It loads the sample chapter and guides you through a real summary, practice quiz, topic results, focused re-quiz, progress, and study plan. Use **Coach & Cards** for concept explanations and scheduled flashcard reviews.
 
+The summary includes an interactive concept map built from section terms or key takeaways. The study planner includes an illustrated header, a priority-colored timeline, and session completion checkboxes saved in the current browser.
+
 ### The pitch
 
 Students often finish a chapter without knowing which concepts they missed. StudySync turns their notes into a feedback loop. It extracts concepts, checks understanding, identifies gaps, and directs the next revision session toward those gaps. Source excerpts link back to matching page text when a match is available.
